@@ -1,0 +1,354 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  firebaseUid     String?   @unique
+  email           String?   @unique
+  emailVerified   Boolean?
+  phoneNumber     String?
+  profileImageUrl String?
+  name            String?
+  password        String?
+  isHomeSeeker    Boolean   @default(true)
+  isPrivateLister Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime? @updatedAt
+
+  openTimes     OpenTimes[]
+  transactions  Transaction[]
+  agentListings AgentListing[]
+
+  viewingRequests        ViewingRequest[] @relation("RequestUser")
+  recievedViewingRequest ViewingRequest[] @relation("Lister")
+
+  savedListings    SavedListing[]
+  dislikedListings DislikedListing[]
+
+  sendMessages Chat[] @relation("SentMessages")
+
+  recievedMessages Chat[] @relation("ReceivedMessages")
+
+  messages Message[]
+
+  savedSearches SavedSearch[]
+
+  notifications Notification[]
+  agentNotifs   Notification[] @relation("AgentNotifications")
+
+  reports Report[]
+
+  HomeSeeker    HomeSeeker?
+  PrivateLister PrivateLister?
+}
+
+model HomeSeeker {
+  id                  Int     @id @default(autoincrement())
+  userId              Int     @unique
+  User                User    @relation(fields: [userId], references: [id])
+  nickname            String?
+  propertJourneyStage String?
+}
+
+model PrivateLister {
+  id            Int       @id @default(autoincrement())
+  userId        Int       @unique
+  User          User      @relation(fields: [userId], references: [id])
+  firstName     String
+  lastName      String
+  dob           DateTime
+  streetAddress String
+  apt           String
+  Listings      Listing[]
+}
+
+model Listing {
+  id            Int          @id @default(autoincrement())
+  refId         String       @unique @default(uuid())
+  images        String[]
+  videos        String[]
+  address       String?
+  locationName  String?
+  latitude      Float?
+  longitude     Float?
+  details       String?
+  bedroomCount  Int?
+  bathroomCount Int?
+  garageCount   Int?
+  floorArea     String?
+  landArea      String?
+  type          ListingType?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  priceId      Int?    @unique
+  currentPrice price?  @relation("CurrentPrice", fields: [priceId], references: [id])
+  prices       price[] @relation("ListingPrices")
+
+  propertyCategory   PropertyCategory? @relation(fields: [propertyCategoryId], references: [id])
+  propertyCategoryId Int?
+
+  propertyType   PropertyType? @relation(fields: [propertyTypeId], references: [id])
+  propertyTypeId Int?
+
+  Lister   PrivateLister? @relation(fields: [listerId], references: [id])
+  listerId Int?
+
+  openTimes      OpenTimes[]
+  ListingFeature ListingFeature[]
+  agentListings  AgentListing[]
+
+  savedByUsers    SavedListing[]
+  dislikedByUsers DislikedListing[]
+
+  viewingRequests ViewingRequest[]
+
+  reports Report[]
+}
+
+enum ListingType {
+  SELL
+  RENT
+  FLATMATE
+}
+
+model AgentListing {
+  id        Int     @id @default(autoincrement())
+  userId    Int
+  listingId Int
+  user      User    @relation(fields: [userId], references: [id])
+  listing   Listing @relation(fields: [listingId], references: [id])
+
+  @@unique([userId, listingId])
+}
+
+model price {
+  id        Int       @id @default(autoincrement())
+  price     String?
+  type      PriceType
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  listing   Listing @relation("ListingPrices", fields: [listingId], references: [id])
+  listingId Int
+
+  currentFor Listing? @relation("CurrentPrice")
+}
+
+enum PriceType {
+  TYPE1
+  TYPE2
+}
+
+model PropertyCategory {
+  id      Int       @id @default(autoincrement())
+  name    String?
+  Listing Listing[]
+}
+
+model PropertyType {
+  id      Int       @id @default(autoincrement())
+  name    String?
+  Listing Listing[]
+}
+
+model OpenTimes {
+  id            Int      @id @default(autoincrement())
+  startDateTime DateTime
+  endDateTime   DateTime
+
+  Listing   Listing? @relation(fields: [listingId], references: [id])
+  listingId Int?
+
+  User   User? @relation(fields: [userId], references: [id])
+  userId Int?
+}
+
+model Feature {
+  id   Int         @id @default(autoincrement())
+  name String
+  type FeatureType
+
+  ListingFeature ListingFeature[]
+}
+
+model ListingFeature {
+  listingId Int
+  featureId Int
+
+  listing Listing @relation(fields: [listingId], references: [id])
+  feature Feature @relation(fields: [featureId], references: [id])
+
+  @@id([listingId, featureId])
+}
+
+enum FeatureType {
+  OUTDOOR
+  INDOOR
+  ADDITIONAL
+  CLIMATE_CONTROL_ENERGY
+}
+
+model Transaction {
+  id            Int           @id @default(autoincrement())
+  amount        String
+  paymentMethod PaymentMethod
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  User   User? @relation(fields: [userId], references: [id])
+  userId Int?
+}
+
+enum PaymentMethod {
+  METHOD1
+  METHOD2
+}
+
+model ViewingRequest {
+  id          Int            @id @default(autoincrement())
+  name        String
+  email       String
+  phoneNumber String
+  dateTime    DateTime
+  message     String
+  status      RequestStatus?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId Int?
+  user   User? @relation("RequestUser", fields: [userId], references: [id])
+
+  listingId Int?
+  listing   Listing? @relation(fields: [listingId], references: [id])
+
+  listerId Int?
+  lister   User? @relation("Lister", fields: [listerId], references: [id])
+
+  Notification Notification[]
+}
+
+enum RequestStatus {
+  PENDING
+  CONFIRMED
+  CANCELED
+}
+
+model SavedListing {
+  userId    Int
+  listingId Int
+
+  user    User    @relation(fields: [userId], references: [id])
+  listing Listing @relation(fields: [listingId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@id([userId, listingId])
+}
+
+model DislikedListing {
+  userId    Int
+  listingId Int
+
+  user    User    @relation(fields: [userId], references: [id])
+  listing Listing @relation(fields: [listingId], references: [id])
+
+  createdAt DateTime @default(now())
+
+  @@id([userId, listingId])
+}
+
+model Chat {
+  id        Int      @id @default(autoincrement())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  senderId   Int
+  receiverId Int
+
+  sender   User @relation("SentMessages", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedMessages", fields: [receiverId], references: [id])
+
+  messages Message[]
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  chatId Int
+  chat   Chat @relation(fields: [chatId], references: [id])
+
+  senderId Int
+  sender   User @relation(fields: [senderId], references: [id])
+}
+
+model Notification {
+  id        Int              @id @default(autoincrement())
+  type      NotificationType
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  requestId Int?
+  request   ViewingRequest? @relation(fields: [requestId], references: [id])
+
+  agentId Int?
+  agent   User? @relation("AgentNotifications", fields: [agentId], references: [id])
+
+  searchId Int?
+  search   SavedSearch? @relation(fields: [searchId], references: [id])
+}
+
+enum NotificationType {
+  VIEWING_REQUEST
+  NEW_MATCH
+  SAVED_SEARCH
+  OTHER
+}
+
+model SavedSearch {
+  id        Int             @id @default(autoincrement())
+  query     String
+  frequency SearchFrequency
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  notifications Notification[]
+}
+
+enum SearchFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+model Report {
+  id        Int      @id @default(autoincrement())
+  reason    String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  listingId Int
+  listing   Listing @relation(fields: [listingId], references: [id])
+
+  @@unique([userId, listingId])
+}

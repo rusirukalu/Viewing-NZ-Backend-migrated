@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:11.22-bullseye
+    restart: always
+    container_name: viewingNZ-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: viewingNZDb
+    volumes:
+      - ./postgres-data-viewingNZ:/var/lib/postgresql/data
+    ports:
+      - '5432:5432'
+  
+  pgadmin:
+    image: dpage/pgadmin4:8.0
+    restart: always
+    container_name: viewingNZ-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: root@root.com
+      PGADMIN_DEFAULT_PASSWORD: root
+    ports:
+      - '5051:80'
